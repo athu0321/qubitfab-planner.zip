@@ -6,14 +6,19 @@ from pathlib import Path
 
 
 def validate(data):
-    slots = data["slots"]
-    jobs = data["jobs"]
-    assert isinstance(slots, list) and len(slots) == len(set(slots)) and slots
-    ids = [j["id"] for j in jobs]
-    assert len(ids) == len(set(ids)) and ids
+    slots, jobs, resources = data["slots"], data["jobs"], data["resources"]
+    if not isinstance(slots, list) or not slots or len(set(slots)) != len(slots):
+        raise ValueError("slots must be a nonempty list of unique labels")
+    if not isinstance(jobs, list) or not jobs or len({j["id"] for j in jobs}) != len(jobs):
+        raise ValueError("jobs must be nonempty with unique IDs")
+    if not resources or any(not set(blocked) <= set(slots) for blocked in resources.values()):
+        raise ValueError("resources must use known blocked slots")
     for j in jobs:
-        assert j["value"] >= 0 and j["duration"] > 0
-        assert j["deadline"] in slots and j["resource"] in data["resources"]
+        if (not isinstance(j["duration"], int) or isinstance(j["duration"], bool)
+                or j["duration"] <= 0 or not isinstance(j["value"], (int, float))
+                or j["value"] < 0 or j["deadline"] not in slots
+                or j["resource"] not in resources):
+            raise ValueError(f"Invalid job: {j['id']}")
     return data
 
 
